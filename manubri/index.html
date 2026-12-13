@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chi sta con gli Stati Uniti all'ONU – Radar QN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400;6..72,700&display=swap">
+<link rel="stylesheet" href="../assets/radar.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script src="../assets/radar.js"></script>
+<style>
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 22px 0 0; font-size: 13px; }
+  .ctl__grp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ctl__lab { color: var(--ink-2); font-size: 12px; margin-right: 2px; }
+  .chip { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
+  .chip:hover { color: var(--ink); border-color: var(--ink-2); }
+  .chip[aria-pressed="true"] { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+  .srch { font: inherit; font-size: 13px; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--ink-2); padding: 4px 2px; width: 150px; border-radius: 0; outline: none; }
+  .srch:focus { border-bottom-color: var(--blue); }
+  .srch::placeholder { color: var(--ink-2); }
+  .row .nm { font-size: 12px; fill: var(--ink); }
+  .row.is-key .nm { font-weight: 700; }
+  .row.is-hdr .nm { font-size: 12.5px; }
+  .row.is-hdr .ln { stroke: var(--ink-2); stroke-width: 2.5px; }
+  .row .ln { stroke: var(--grey-5); stroke-width: 2px; stroke-linecap: round; }
+  .row.is-key .ln { stroke: var(--grey-4); }
+  .axis-t { font-size: 11px; fill: var(--ink-2); }
+  .empty { fill: var(--ink-2); font-size: 13px; }
+  .r-key .sw--hollow { border-radius: 50%; background: var(--bg); border: 2px solid var(--ink-2); width: 10px; height: 10px; }
+  .r-key .sw--c { border-radius: 50%; }
+</style>
+</head>
+<body>
+<main class="radar">
+  <header>
+    <h1 class="r-title">Chi sta con gli Stati Uniti all'ONU</h1>
+    <p class="r-sub">Su 100 votazioni dell'Assemblea generale in cui USA e Cina votano in modo opposto, quante volte il Paese vota come gli USA</p>
+  </header>
+
+  <div class="ctl" role="group" aria-label="Controlli del grafico">
+    <label class="ctl__grp"><span class="ctl__lab">Cerca</span><input class="srch" id="q" type="search" placeholder="Paese" autocomplete="off" aria-label="Cerca un Paese"></label>
+    <span class="ctl__grp" id="sort"><span class="ctl__lab">Ordina</span>
+      <button class="chip" data-s="v25" aria-pressed="true">Più vicini agli USA</button>
+      <button class="chip" data-s="delta" aria-pressed="false">Più cambiati</button>
+      <button class="chip" data-s="az" aria-pressed="false">A–Z</button>
+    </span>
+    <span class="ctl__grp" id="grp"><span class="ctl__lab">Raggruppa</span>
+      <button class="chip" data-g="cont" aria-pressed="true">Continente</button>
+      <button class="chip" data-g="blocco" aria-pressed="false">Blocco</button>
+      <button class="chip" data-g="none" aria-pressed="false">Nessuno</button>
+    </span>
+    <span class="ctl__grp" id="flt"><span class="ctl__lab">Mostra</span>
+      <button class="chip" data-f="all" aria-pressed="true">Tutti</button>
+      <button class="chip" data-f="ue" aria-pressed="false">Paesi UE</button>
+    </span>
+  </div>
+
+  <figure class="r-chart" id="chart" style="margin-top:18px">
+    <div class="r-key" id="key" style="margin:0 0 4px">
+      <span><i class="sw sw--c" style="background:var(--grey-3)"></i>2000</span>
+      <span><i class="sw sw--c" style="background:var(--blue)"></i>2025</span>
+      <span><i class="sw sw--hollow"></i>pochi dati (meno di 20 votazioni)</span>
+    </div>
+  </figure>
+
+  <footer class="r-foot">
+    <span>Fonte: ONU, UN Digital Library (voti per appello nominale, anno solare, sessioni speciali incluse)</span>
+    <span>Elaborazione Radar – QN</span>
+  </footer>
+</main>
+
+<script>
+(function () {
+  var R = Radar, fmt = R.fmt;
+  var NAMES = { CZ: "Repubblica Ceca", CD: "Rep. dem. del Congo", CG: "Rep. del Congo", MK: "Macedonia del Nord", FM: "Micronesia",
+    KN: "Saint Kitts e Nevis", VC: "Saint Vincent e Grenadine", ST: "São Tomé e Príncipe", AE: "Emirati Arabi Uniti", TL: "Timor Est",
+    CF: "Rep. Centrafricana", PG: "Papua Nuova Guinea", BA: "Bosnia ed Erzegovina", AG: "Antigua e Barbuda", TT: "Trinidad e Tobago", TR: "Turchia", MM: "Birmania (Myanmar)" };
+  var dn = null; try { dn = new Intl.DisplayNames(["it"], { type: "region" }); } catch (e) {}
+  function nome(iso2) { return NAMES[iso2] || (dn && dn.of(iso2)) || iso2; }
+
+  var state = { sort: "v25", flt: "all", q: "", grp: "cont" };
+  var rows = [], update = function () {};
+
+  R.loadCSV("../data/manubri.csv").then(function (res) {
+    rows = res.map(function (r) {
+      return { iso3: r.iso3, name: nome(r.iso2), cont: r.cont, blocco: r.blocco, ue: r.ue === "1", a: R.num(r.v2000), b: R.num(r.v2025), na: R.num(r.n2000), nb: R.num(r.n2025) };
+    });
+    // riga "Unione europea": media semplice dei 27 Stati attuali
+    var ue = rows.filter(function (d) { return d.ue; });
+    var mean = function (k) { return d3.mean(ue, function (d) { return d[k]; }); };
+    rows.push({ iso3: "EU", name: "Unione europea (27)", cont: "Europa", blocco: "Unione europea", ue: true, eu: true, a: mean("a"), b: mean("b"), na: null, nb: null });
+    rows.forEach(function (d) {
+      d.key = d.iso3 === "USA" || d.iso3 === "CHN" || d.iso3 === "ITA" || d.eu;
+      d.delta = d.a != null && d.b != null ? d.b - d.a : null;
+    });
+    var byI = {}; rows.forEach(function (d) { byI[d.iso3] = d; });
+    var it = byI.ITA, eu = byI.EU;
+    var nB = rows.filter(function (d) { return d.b != null; }).length;
+    var summary = "Grafico a punti: per ogni Paese, la quota di votazioni in cui vota come gli Stati Uniti quando USA e Cina si dividono, nel 2000 e nel 2025. L'Italia passa da " +
+      fmt(it.a, 0) + " a " + fmt(it.b, 0) + " su 100, l'Unione europea da " + fmt(eu.a, 0) + " a " + fmt(eu.b, 0) + ". Sono mostrati " + nB + " Paesi.";
+
+    var host = document.getElementById("chart");
+    var tip = R.tooltip(host);
+    R.dismissOutside(host, function () { tip.hide(); d3.selectAll(".row").classed("is-dimmed", false); });
+
+    var BLOCCHI = ["Unione europea", "NATO non UE", "BRICS", "Altri paesi"];
+    function visible() {
+      var q = state.q.trim().toLowerCase();
+      var v = rows.filter(function (d) {
+        if (state.flt === "ue" && !d.ue) return false;
+        if (state.grp === "blocco" && d.eu) return false;
+        if (q && d.name.toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+      var cmp = {
+        v25: function (x, y) { return (y.b == null ? -1 : y.b) - (x.b == null ? -1 : x.b) || x.name.localeCompare(y.name, "it"); },
+        delta: function (x, y) { return (x.delta == null ? 1e9 : x.delta) - (y.delta == null ? 1e9 : y.delta) || x.name.localeCompare(y.name, "it"); },
+        az: function (x, y) { return x.name.localeCompare(y.name, "it"); }
+      }[state.sort];
+      v.sort(cmp);
+      var out = [];
+      if (state.grp === "none") { out = v; }
+      else {
+        var k = state.grp, by = d3.group(v, function (d) { return d[k]; });
+        var keys = Array.from(by.keys());
+        var mean = function (g, w) { return d3.mean(by.get(g).filter(function (d) { return !d.eu && d.iso3 !== "USA" && d.iso3 !== "CHN" && d[w] != null; }), function (d) { return d[w]; }); };
+        keys.sort(function (a, b) {
+          if (k === "blocco") return BLOCCHI.indexOf(a) - BLOCCHI.indexOf(b);
+          return (mean(b, "b") == null ? -1 : mean(b, "b")) - (mean(a, "b") == null ? -1 : mean(a, "b"));
+        });
+        keys.forEach(function (g) {
+          var m = by.get(g), n = m.filter(function (d) { return !d.eu && d.iso3 !== "USA" && d.iso3 !== "CHN"; }).length;
+          var h = { hdr: true, key: true, iso3: "H:" + g, name: g, count: n, a: mean(g, "a"), b: mean(g, "b") };
+          h.delta = h.a != null && h.b != null ? h.b - h.a : null;
+          out.push(h); m.forEach(function (d) { out.push(d); });
+        });
+      }
+      var y = 0;
+      out.forEach(function (d, i) { if (d.hdr && i) y += 10; d.y = y; y += RH_G; });
+      out.total = y;
+      return out;
+    }
+    var RH_G = 17;
+
+    R.responsive(document.getElementById("key"), function (W, phase) {
+      var narrow = R.isNarrow(W);
+      var RH = narrow ? 20 : 17, R0 = narrow ? 3.6 : 3.8; RH_G = RH;
+      var m = { top: 34, right: narrow ? 14 : 20, bottom: 30, left: narrow ? 112 : 150 };
+      var x = d3.scaleLinear().domain([0, 100]).range([m.left, W - m.right]);
+      var svg, gRows, gMsg, bg;
+
+      d3.select(host).select("svg").remove();
+      svg = d3.select(host).insert("svg", ".r-tip").attr("width", W).attr("role", "img").attr("aria-label", summary);
+      svg.append("title").text("Chi sta con gli Stati Uniti all'ONU: confronto 2000-2025");
+
+      // griglia + assi (altezza aggiornata in update)
+      var gGrid = svg.append("g");
+      var gAxisTop = svg.append("g"), gAxisBot = svg.append("g");
+      gRows = svg.append("g");
+      gMsg = svg.append("text").attr("class", "empty").attr("x", m.left).attr("y", m.top + 24).text("Nessun Paese corrisponde alla ricerca.").style("display", "none");
+
+      function axis(g, y) {
+        var narrow = W < 520;
+        g.selectAll("*").remove();
+        [0, 25, 50, 75, 100].forEach(function (t) {
+          g.append("text").attr("class", "axis-t").attr("x", x(t)).attr("y", y).attr("text-anchor", t === 0 ? "start" : t === 100 ? "end" : "middle")
+            .text(t === 0 ? (narrow ? "0 Cina" : "0 come la Cina") : t === 100 ? (narrow ? "100 USA" : "100 come gli USA") : t);
+        });
+      }
+
+      function tipFor(d) {
+        var rowsT = [];
+        rowsT.push(["2000", d.a == null ? "n.d." : fmt(d.a, 0) + "%" + (d.na ? " <span style='font-weight:400'>(" + d.na + " voti)</span>" : "")]);
+        rowsT.push(["2025", d.b == null ? "n.d." : fmt(d.b, 0) + "%" + (d.nb ? " <span style='font-weight:400'>(" + d.nb + " voti)</span>" : "")]);
+        if (d.delta != null) rowsT.push(["Variazione", (d.delta > 0 ? "+" : d.delta < 0 ? "−" : "") + fmt(Math.abs(d.delta), 0) + " punti"]);
+        var note = null;
+        if (d.a == null) note = "Nel 2000 non era membro dell'ONU o non ha votato.";
+        else if (d.b == null) note = "Nel 2025 non ha voti utili.";
+        else if ((d.na != null && d.na < 20) || (d.nb != null && d.nb < 20)) note = "Dato su meno di 20 votazioni: poco affidabile.";
+        if (d.hdr) note = "Media semplice dei " + d.count + " paesi del gruppo, esclusi USA e Cina.";
+        if (d.eu) note = "Media semplice dei 27 Stati attuali.";
+        if (d.iso3 === "USA") note = "100 per definizione.";
+        if (d.iso3 === "CHN") note = "0 per definizione.";
+        var main = d.b != null ? fmt(d.b, 0) + "%" : "n.d.";
+        return R.tipHTML({ title: d.name, value: main, unit: "come gli USA nel 2025", rows: rowsT, note: note });
+      }
+
+      function dotCol(d, which) {
+        if (d.hdr) return which === "a" ? "var(--grey-2)" : "var(--blue-1)";
+        if (d.iso3 === "USA") return "var(--red)";
+        if (d.iso3 === "CHN") return "var(--blue-1)";
+        return which === "a" ? "var(--grey-3)" : "var(--blue)";
+      }
+      function low(d, which) { var n = which === "a" ? d.na : d.nb; return n != null && n < 20 && !d.eu; }
+      function paint(sel, which) {
+        sel.style("fill", function (d) { return low(d, which) ? "var(--bg)" : dotCol(d, which); })
+          .style("stroke", function (d) { return low(d, which) ? dotCol(d, which) : "none"; })
+          .style("stroke-width", function (d) { return low(d, which) ? 1.6 : 0; });
+      }
+
+      var first = true;
+      update = function (animate) {
+        var data = visible();
+        var H = m.top + data.total + m.bottom + (data.length ? 0 : 40);
+        svg.attr("height", H);
+        axis(gAxisTop, 14);
+        axis(gAxisBot, H - 8);
+        gAxisBot.style("display", data.length > 12 ? null : "none");
+        gMsg.style("display", data.length ? "none" : null);
+
+        gGrid.selectAll("line").data([0, 25, 50, 75, 100]).join("line")
+          .attr("x1", function (t) { return Math.round(x(t)) + 0.5; }).attr("x2", function (t) { return Math.round(x(t)) + 0.5; })
+          .attr("y1", m.top - 8).attr("y2", H - m.bottom + 6)
+          .style("stroke", "var(--rule)").style("stroke-width", 1).attr("class", function (t) { return t === 50 ? "" : ""; });
+
+        var sel = gRows.selectAll("g.row").data(data, function (d) { return d.iso3; });
+        sel.exit().remove();
+        var ent = sel.enter().append("g").attr("class", function (d) { return "row mark" + (d.key ? " is-key" : "") + (d.hdr ? " is-hdr" : ""); })
+          .attr("transform", function (d) { return "translate(0," + (m.top + d.y) + ")"; });
+        ent.append("text").attr("class", "nm").attr("x", m.left - 10).attr("text-anchor", "end").attr("y", RH / 2).attr("dy", "0.34em");
+        ent.append("line").attr("class", "ln");
+        ent.append("circle").attr("class", "da").attr("r", R0);
+        ent.append("circle").attr("class", "db").attr("r", R0);
+        ent.append("rect").attr("class", "hit").attr("x", 0).attr("width", W).attr("height", RH);
+        var all = ent.merge(sel);
+        all.select(".nm").text(function (d) { return d.hdr ? d.name + " · " + d.count : d.name; }).style("font-size", narrow ? "11px" : null);
+        all.select(".hit").attr("height", RH);
+        all.selectAll(".da,.db").attr("r", function (d) { return d.hdr ? R0 + 1.6 : R0; });
+
+        // posizioni: fase "pre" = i punti 2025 partono dalla posizione 2000
+        var xa = function (d) { return d.a == null ? (d.b == null ? x(0) : x(d.b)) : x(d.a); };
+        var xb = function (d) { return d.b == null ? xa(d) : x(d.b); };
+        var cy = RH / 2;
+        all.select(".da").attr("cy", cy).attr("cx", xa).style("display", function (d) { return d.a == null ? "none" : null; }).call(paint, "a");
+        all.select(".db").attr("cy", cy).style("display", function (d) { return d.b == null ? "none" : null; }).call(paint, "b");
+        all.select(".ln").attr("y1", cy).attr("y2", cy).attr("x1", xa).style("display", function (d) { return d.a == null || d.b == null ? "none" : null; });
+        var ending = function (s, p) {
+          s.select(".db").attr("cx", function (d) { return p ? xb(d) : xa(d); });
+          s.select(".ln").attr("x2", function (d) { return p ? xb(d) : xa(d); });
+        };
+        if (first && phase === "pre") { ending(all, false); }
+        else if (first && phase === "play" && !R.reduced) {
+          ending(all, false);
+          all.select(".db").transition().duration(R.DUR + 250).ease(R.EASE).attr("cx", xb);
+          all.select(".ln").transition().duration(R.DUR + 250).ease(R.EASE).attr("x2", xb);
+        } else ending(all, true);
+        first = false;
+
+        var move = animate && !R.reduced;
+        (move ? all.transition().duration(450).ease(R.EASE) : all)
+          .attr("transform", function (d) { return "translate(0," + (m.top + d.y) + ")"; });
+
+        all.on("pointermove pointerenter", function (ev, d) {
+          var p = d3.pointer(ev, host);
+          tip.show(tipFor(d), p[0], p[1]);
+          gRows.selectAll("g.row").classed("is-dimmed", function (o) { return o !== d; });
+        }).on("pointerleave", function () { tip.hide(); gRows.selectAll("g.row").classed("is-dimmed", false); });
+        R.scheduleHeight();
+      };
+      update(false);
+    });
+
+    function press(groupId, attr, val) {
+      d3.selectAll("#" + groupId + " .chip").attr("aria-pressed", function () { return this.getAttribute(attr) === val ? "true" : "false"; });
+    }
+    d3.selectAll("#sort .chip").on("click", function () { state.sort = this.dataset.s; press("sort", "data-s", state.sort); tip.hide(); update(true); });
+    d3.selectAll("#grp .chip").on("click", function () { state.grp = this.dataset.g; press("grp", "data-g", state.grp); tip.hide(); update(true); });
+    d3.selectAll("#flt .chip").on("click", function () { state.flt = this.dataset.f; press("flt", "data-f", state.flt); tip.hide(); update(true); });
+    d3.select("#q").on("input", function () { state.q = this.value; tip.hide(); update(true); });
+  }).catch(function (e) { R.fail && R.fail(e); });
+})();
+</script>
+</body>
+</html>
