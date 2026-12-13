@@ -176,7 +176,7 @@
         rowsT.push(["2025", d.b == null ? "n.d." : fmt(d.b, 0) + "%" + (d.nb ? " <span style='font-weight:400'>(" + d.nb + " voti)</span>" : "")]);
         if (d.delta != null) rowsT.push(["Variazione", (d.delta > 0 ? "+" : d.delta < 0 ? "−" : "") + fmt(Math.abs(d.delta), 0) + " punti"]);
         var note = null;
-        if (d.a == null) note = "Nel 2000 non era membro dell'ONU o non ha votato.";
+        if (d.a == null) note = "Nel 2000 non era membro dell'Onu o non ha votato.";
         else if (d.b == null) note = "Nel 2025 non ha voti utili.";
         else if ((d.na != null && d.na < 20) || (d.nb != null && d.nb < 20)) note = "Dato su meno di 20 votazioni: poco affidabile.";
         if (d.hdr) note = "Media semplice dei " + d.count + " paesi del gruppo, esclusi USA e Cina.";
