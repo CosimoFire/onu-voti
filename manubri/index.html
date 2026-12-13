@@ -52,12 +52,15 @@
       <button class="chip" data-g="none" aria-pressed="false">Nessuno</button>
     </span>
     <span class="ctl__grp" id="flt"><span class="ctl__lab">Mostra</span>
-      <button class="chip" data-f="all" aria-pressed="true">Tutti</button>
+      <button class="chip" data-f="sel" aria-pressed="true">Selezione</button>
+      <button class="chip" data-f="all" aria-pressed="false">Tutti i paesi</button>
       <button class="chip" data-f="ue" aria-pressed="false">Paesi UE</button>
     </span>
   </div>
 
-  <figure class="r-chart" id="chart" style="margin-top:18px">
+  <p class="r-chart__sub" id="selnote" style="margin:14px 0 0">Selezione: i cinque membri permanenti del Consiglio di sicurezza, Italia, Germania, India, Brasile, Israele, Argentina e la media UE. Usa «Tutti i paesi» o la ricerca per vedere gli altri.</p>
+
+  <figure class="r-chart" id="chart" style="margin-top:14px">
     <div class="r-key" id="key" style="margin:0 0 4px">
       <span><i class="sw sw--c" style="background:var(--grey-3)"></i>2000</span>
       <span><i class="sw sw--c" style="background:var(--blue)"></i>2025</span>
@@ -80,7 +83,8 @@
   var dn = null; try { dn = new Intl.DisplayNames(["it"], { type: "region" }); } catch (e) {}
   function nome(iso2) { return NAMES[iso2] || (dn && dn.of(iso2)) || iso2; }
 
-  var state = { sort: "v25", flt: "all", q: "", grp: "cont" };
+  var state = { sort: "v25", flt: "sel", q: "", grp: "cont" };
+  var SEL = ["USA", "CHN", "RUS", "FRA", "GBR", "ITA", "DEU", "IND", "BRA", "ISR", "ARG", "EU"];
   var rows = [], update = function () {};
 
   R.loadCSV("../data/manubri.csv").then(function (res) {
@@ -108,9 +112,11 @@
     var BLOCCHI = ["Unione europea", "NATO non UE", "BRICS", "Altri paesi"];
     function visible() {
       var q = state.q.trim().toLowerCase();
+      var grp = state.flt === "sel" ? "none" : state.grp;
       var v = rows.filter(function (d) {
         if (state.flt === "ue" && !d.ue) return false;
-        if (state.grp === "blocco" && d.eu) return false;
+        if (state.flt === "sel" && !q && SEL.indexOf(d.iso3) < 0) return false;
+        if (grp === "blocco" && d.eu) return false;
         if (q && d.name.toLowerCase().indexOf(q) < 0) return false;
         return true;
       });
@@ -121,9 +127,9 @@
       }[state.sort];
       v.sort(cmp);
       var out = [];
-      if (state.grp === "none") { out = v; }
+      if (grp === "none") { out = v; }
       else {
-        var k = state.grp, by = d3.group(v, function (d) { return d[k]; });
+        var k = grp, by = d3.group(v, function (d) { return d[k]; });
         var keys = Array.from(by.keys());
         var mean = function (g, w) { return d3.mean(by.get(g).filter(function (d) { return !d.eu && d.iso3 !== "USA" && d.iso3 !== "CHN" && d[w] != null; }), function (d) { return d[w]; }); };
         keys.sort(function (a, b) {
@@ -209,6 +215,8 @@
         axis(gAxisBot, H - 8);
         gAxisBot.style("display", data.length > 12 ? null : "none");
         gMsg.style("display", data.length ? "none" : null);
+        d3.select("#grp").style("display", state.flt === "sel" ? "none" : null);
+        d3.select("#selnote").style("display", state.flt === "sel" ? null : "none");
 
         gGrid.selectAll("line").data([0, 25, 50, 75, 100]).join("line")
           .attr("x1", function (t) { return Math.round(x(t)) + 0.5; }).attr("x2", function (t) { return Math.round(x(t)) + 0.5; })
