@@ -11,7 +11,7 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
 <script src="../assets/radar.js"></script>
 <style>
-  .ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 22px 0 0; font-size: 13px; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin: 14px 0 0; font-size: 13px; }
   .ctl__grp { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .ctl__lab { color: var(--ink-2); font-size: 12px; margin-right: 2px; }
   .chip { font: inherit; font-size: 12.5px; font-weight: 500; color: var(--ink-2); background: transparent; border: 1px solid var(--rule); border-radius: 999px; padding: 4px 11px; cursor: pointer; }
@@ -58,7 +58,7 @@
     </span>
   </div>
 
-  <p class="r-chart__sub" id="selnote" style="margin:14px 0 0">Selezione: i cinque membri permanenti del Consiglio di sicurezza, Italia, Germania, India, Brasile e la media UE. Usa «Tutti i paesi» o la ricerca per vedere gli altri.</p>
+  <p class="r-chart__sub" id="selnote" style="margin:14px 0 0">Selezione di Paesi. Usa «Tutti i paesi» o la ricerca per vedere gli altri.</p>
 
   <figure class="r-chart" id="chart" style="margin-top:14px">
     <div class="r-key" id="key" style="margin:0 0 4px">
@@ -162,7 +162,7 @@
     R.responsive(document.getElementById("key"), function (W, phase) {
       var narrow = R.isNarrow(W);
       var RH = narrow ? 20 : 17, R0 = narrow ? 3.6 : 3.8; RH_G = RH;
-      var m = { top: 34, right: narrow ? 14 : 20, bottom: 30, left: narrow ? 112 : 150 };
+      var m = { top: 34, right: narrow ? 14 : 20, bottom: 14, left: narrow ? 112 : 150 };
       var x = d3.scaleLinear().domain([0, 100]).range([m.left, W - m.right]);
       var svg, gRows, gMsg, bg;
 
@@ -221,7 +221,7 @@
         var H = m.top + data.total + m.bottom + (data.length ? 0 : 40);
         svg.attr("height", H);
         axis(gAxisTop, 14);
-        axis(gAxisBot, H - 8);
+        axis(gAxisBot, H - 4);
         gAxisBot.style("display", data.length > 12 ? null : "none");
         gMsg.style("display", data.length ? "none" : null);
         d3.select("#grp").style("display", state.flt === "sel" ? "none" : null);
