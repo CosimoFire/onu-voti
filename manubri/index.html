@@ -58,7 +58,7 @@
     </span>
   </div>
 
-  <p class="r-chart__sub" id="selnote" style="margin:14px 0 0">Selezione: i cinque membri permanenti del Consiglio di sicurezza, Italia, Germania, India, Brasile, Israele, Argentina e la media UE. Usa «Tutti i paesi» o la ricerca per vedere gli altri.</p>
+  <p class="r-chart__sub" id="selnote" style="margin:14px 0 0">Selezione: i cinque membri permanenti del Consiglio di sicurezza, Italia, Germania, India, Brasile e la media UE. Usa «Tutti i paesi» o la ricerca per vedere gli altri.</p>
 
   <figure class="r-chart" id="chart" style="margin-top:14px">
     <div class="r-key" id="key" style="margin:0 0 4px">
@@ -87,7 +87,7 @@
 
   var state = { sort: "v25", flt: "sel", q: "", grp: "cont", exp: false };
   var CAP = 25;
-  var SEL = ["USA", "CHN", "RUS", "FRA", "GBR", "ITA", "DEU", "IND", "BRA", "ISR", "ARG", "EU"];
+  var SEL = ["USA", "CHN", "RUS", "FRA", "GBR", "ITA", "DEU", "IND", "BRA", "EU"];
   var rows = [], update = function () {};
 
   R.loadCSV("../data/manubri.csv").then(function (res) {
