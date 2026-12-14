@@ -68,6 +68,8 @@
     </div>
   </figure>
 
+  <p style="margin:10px 0 0;text-align:center"><button class="chip" id="more" style="display:none"></button></p>
+
   <footer class="r-foot">
     <span>Fonte: Onu, UN Digital Library (voti per appello nominale, anno solare, sessioni speciali incluse)</span>
     <span>Elaborazione Radar – QN</span>
@@ -83,7 +85,8 @@
   var dn = null; try { dn = new Intl.DisplayNames(["it"], { type: "region" }); } catch (e) {}
   function nome(iso2) { return NAMES[iso2] || (dn && dn.of(iso2)) || iso2; }
 
-  var state = { sort: "v25", flt: "sel", q: "", grp: "cont" };
+  var state = { sort: "v25", flt: "sel", q: "", grp: "cont", exp: false };
+  var CAP = 25;
   var SEL = ["USA", "CHN", "RUS", "FRA", "GBR", "ITA", "DEU", "IND", "BRA", "ISR", "ARG", "EU"];
   var rows = [], update = function () {};
 
@@ -143,6 +146,12 @@
           out.push(h); m.forEach(function (d) { out.push(d); });
         });
       }
+      var total = out.filter(function (d) { return !d.hdr; }).length;
+      if (!state.exp && state.flt !== "sel" && !q && out.length > CAP) {
+        out = out.slice(0, CAP);
+        if (out[out.length - 1].hdr) out.pop();
+      }
+      out.hidden = total - out.filter(function (d) { return !d.hdr; }).length;
       var y = 0;
       out.forEach(function (d, i) { if (d.hdr && i) y += 10; d.y = y; y += RH_G; });
       out.total = y;
@@ -216,6 +225,8 @@
         gAxisBot.style("display", data.length > 12 ? null : "none");
         gMsg.style("display", data.length ? "none" : null);
         d3.select("#grp").style("display", state.flt === "sel" ? "none" : null);
+        d3.select("#more").style("display", data.hidden || (state.exp && state.flt !== "sel" && !state.q.trim()) ? null : "none")
+          .text(data.hidden ? "Mostra gli altri " + data.hidden + " paesi" : "Mostra meno");
         d3.select("#selnote").style("display", state.flt === "sel" ? null : "none");
 
         gGrid.selectAll("line").data([0, 25, 50, 75, 100]).join("line")
@@ -273,9 +284,10 @@
     function press(groupId, attr, val) {
       d3.selectAll("#" + groupId + " .chip").attr("aria-pressed", function () { return this.getAttribute(attr) === val ? "true" : "false"; });
     }
+    d3.select("#more").on("click", function () { state.exp = !state.exp; tip.hide(); update(true); });
     d3.selectAll("#sort .chip").on("click", function () { state.sort = this.dataset.s; press("sort", "data-s", state.sort); tip.hide(); update(true); });
     d3.selectAll("#grp .chip").on("click", function () { state.grp = this.dataset.g; press("grp", "data-g", state.grp); tip.hide(); update(true); });
-    d3.selectAll("#flt .chip").on("click", function () { state.flt = this.dataset.f; press("flt", "data-f", state.flt); tip.hide(); update(true); });
+    d3.selectAll("#flt .chip").on("click", function () { state.flt = this.dataset.f; state.exp = false; press("flt", "data-f", state.flt); tip.hide(); update(true); });
     d3.select("#q").on("input", function () { state.q = this.value; tip.hide(); update(true); });
   }).catch(function (e) { R.fail && R.fail(e); });
 })();
